@@ -28,8 +28,10 @@ import {
   Camera,
   X,
   Palette,
-  ShieldCheck
+  ShieldCheck,
+  Share2
 } from 'lucide-react';
+import { copyNewsLink } from '../utils/shareNews';
 import { ImageCropperModal } from '../components/ImageCropperModal';
 import { DateRangePicker } from '../components/DateRangePicker';
 import { DivisiIcon, DIVISION_ICONS } from '../components/DivisiIcon';
@@ -89,7 +91,8 @@ export const AdminDashboard = ({ onExitAdmin, adminUser }) => {
     addAllowedAdmin,
     updateAllowedAdmin,
     deleteAllowedAdmin,
-    resetToDefaultData
+    resetToDefaultData,
+    showToast
   } = useAppData();
 
   const [activeTab, setActiveTab] = useState('overview');
@@ -1532,7 +1535,16 @@ export const AdminDashboard = ({ onExitAdmin, adminUser }) => {
                         <div>{b.tanggal}</div>
                         <div>✍️ {b.penulis}</div>
                       </td>
-                      <td style={{ padding: '1rem 1.5rem', textAlign: 'right' }}>
+                      <td style={{ padding: '1rem 1.5rem', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                        <button
+                          type="button"
+                          onClick={() => copyNewsLink(b, showToast)}
+                          className="btn btn-secondary btn-sm"
+                          style={{ marginRight: '0.5rem', color: 'var(--primary)' }}
+                          title="Salin Link Share Berita"
+                        >
+                          <Share2 size={14} />
+                        </button>
                         <button onClick={() => {
                           setBeritaDocUrlInput('');
                           setBeritaModal({ ...b, galeri: b.galeri || (b.gambar ? [b.gambar] : []) });

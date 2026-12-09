@@ -16,11 +16,13 @@ import {
   Calendar,
   Eye,
   CheckCircle,
-  MessageSquare
+  MessageSquare,
+  Share2
 } from 'lucide-react';
+import { shareNewsNativeOrCopy } from '../utils/shareNews';
 
 export const Home = ({ setActivePage, setSelectedDivisionFilter, onReadNews }) => {
-  const { visiMisi, sambutanKetua, statsData, divisi, programKerja, berita, kontak, submitLeaveMessage } = useAppData();
+  const { visiMisi, sambutanKetua, statsData, divisi, programKerja, berita, kontak, submitLeaveMessage, showToast } = useAppData();
 
   // Dynamic Hero Images collected from Program Kerja
   const heroImages = useMemo(() => {
@@ -496,13 +498,24 @@ export const Home = ({ setActivePage, setSelectedDivisionFilter, onReadNews }) =
                     </p>
                   </div>
 
-                  <button
-                    onClick={() => onReadNews(item)}
-                    className="btn btn-secondary btn-sm"
-                    style={{ width: '100%', justifyContent: 'center' }}
-                  >
-                    <Eye size={15} /> Baca Selengkapnya
-                  </button>
+                  <div style={{ display: 'flex', gap: '0.5rem' }}>
+                    <button
+                      onClick={() => onReadNews(item)}
+                      className="btn btn-secondary btn-sm"
+                      style={{ flex: 1, justifyContent: 'center' }}
+                    >
+                      <Eye size={15} /> Baca Selengkapnya
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => shareNewsNativeOrCopy(item, showToast)}
+                      className="btn btn-secondary btn-sm"
+                      title="Bagikan link berita ini"
+                      style={{ padding: '0.45rem 0.7rem', flexShrink: 0 }}
+                    >
+                      <Share2 size={15} />
+                    </button>
+                  </div>
                 </div>
               </div>
             ))}

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { AppDataProvider, useAppData } from './context/AppDataContext';
 import { api } from './api';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -16,23 +16,127 @@ import { PengurusPage } from './pages/Pengurus';
 import { KontakPage } from './pages/Kontak';
 import { AdminDashboard } from './pages/AdminDashboard';
 
+const DEFAULT_TITLE = 'PPI Polandia | Persatuan Pelajar Indonesia di Polandia';
+
+const extractNewsIdFromLocation = () => {
+  try {
+    const pathMatch = window.location.pathname.match(/^\/berita\/([^/?#]+)/i);
+    if (pathMatch && pathMatch[1]) {
+      return decodeURIComponent(pathMatch[1]);
+    }
+    const params = new URLSearchParams(window.location.search);
+    const queryId = params.get('berita');
+    if (queryId) return queryId;
+  } catch {
+    // Ignore malformed URI
+  }
+  return null;
+};
+
 export function MainApp() {
-  const { refreshServerData } = useAppData();
-  const [activePage, setActivePage] = useState('beranda');
+  const { berita, refreshServerData } = useAppData();
+
+  const [pendingNewsId, setPendingNewsId] = useState(() => extractNewsIdFromLocation());
+  const [activePage, setActivePage] = useState(() => {
+    const newsId = extractNewsIdFromLocation();
+    if (newsId || window.location.pathname.toLowerCase().startsWith('/berita')) {
+      return 'berita';
+    }
+    return 'beranda';
+  });
   const [isAdminModalOpen, setIsAdminModalOpen] = useState(false);
   const [adminUser, setAdminUser] = useState(null);
-  
+
   // Shared state between Divisi and Program Kerja pages
   const [selectedDivisionFilter, setSelectedDivisionFilter] = useState('Semua');
 
   // Shared state for Berita article detail reader modal
   const [selectedNewsModal, setSelectedNewsModal] = useState(null);
 
-  const handleReadNews = (newsItem) => {
-    setSelectedNewsModal(newsItem);
+  // Resolve deep-linked news article once berita data is loaded/updated from server
+  useEffect(() => {
+    if (!pendingNewsId || !Array.isArray(berita)) return;
+    const matched = berita.find((item) => String(item.id) === String(pendingNewsId));
+    if (matched) {
+      setSelectedNewsModal(matched);
+      setActivePage('berita');
+      setPendingNewsId(null);
+      document.title = `${matched.judul} | PPI Polandia`;
+    }
+  }, [berita, pendingNewsId]);
+
+  // Sync browser Back/Forward buttons
+  useEffect(() => {
+    const handlePopState = () => {
+      const newsId = extractNewsIdFromLocation();
+      if (newsId) {
+        const matched = (berita || []).find((item) => String(item.id) === String(newsId));
+        setActivePage('berita');
+        if (matched) {
+          setSelectedNewsModal(matched);
+          setPendingNewsId(null);
+          document.title = `${matched.judul} | PPI Polandia`;
+        } else {
+          setPendingNewsId(newsId);
+        }
+      } else if (window.location.pathname.toLowerCase().startsWith('/berita')) {
+        setSelectedNewsModal(null);
+        setPendingNewsId(null);
+        setActivePage('berita');
+        document.title = DEFAULT_TITLE;
+      } else {
+        setSelectedNewsModal(null);
+        setPendingNewsId(null);
+        setActivePage('beranda');
+        document.title = DEFAULT_TITLE;
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [berita]);
+
+  const handleSetActivePage = useCallback((page) => {
+    setActivePage(page);
+    if (page !== 'berita') {
+      setSelectedNewsModal(null);
+      setPendingNewsId(null);
+      if (window.location.pathname !== '/' || window.location.search) {
+        window.history.pushState({}, '', '/');
+      }
+      document.title = DEFAULT_TITLE;
+    } else if (!selectedNewsModal) {
+      if (window.location.pathname !== '/berita') {
+        window.history.pushState({}, '', '/berita');
+      }
+      document.title = DEFAULT_TITLE;
+    }
+  }, [selectedNewsModal]);
+
+  const handleSelectNewsModal = useCallback((newsItem) => {
+    if (newsItem && newsItem.id) {
+      setSelectedNewsModal(newsItem);
+      setPendingNewsId(null);
+      const targetPath = `/berita/${encodeURIComponent(newsItem.id)}`;
+      if (window.location.pathname !== targetPath || window.location.search) {
+        window.history.pushState({ newsId: newsItem.id }, '', targetPath);
+      }
+      document.title = `${newsItem.judul} | PPI Polandia`;
+    } else {
+      setSelectedNewsModal(null);
+      setPendingNewsId(null);
+      if (window.location.pathname !== '/berita' || window.location.search) {
+        window.history.pushState({}, '', '/berita');
+      }
+      document.title = DEFAULT_TITLE;
+    }
+  }, []);
+
+  const handleReadNews = useCallback((newsItem) => {
     setActivePage('berita');
+    handleSelectNewsModal(newsItem);
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+  }, [handleSelectNewsModal]);
 
   const handleLoginSuccess = async (userData) => {
     setAdminUser(userData || {
@@ -43,7 +147,7 @@ export function MainApp() {
     });
     await refreshServerData();
     setIsAdminModalOpen(false);
-    setActivePage('admin');
+    handleSetActivePage('admin');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -51,9 +155,9 @@ export function MainApp() {
     <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
       {/* Show Navbar & Footer only on Public pages */}
       {activePage !== 'admin' && (
-        <Navbar 
-          activePage={activePage} 
-          setActivePage={setActivePage} 
+        <Navbar
+          activePage={activePage}
+          setActivePage={handleSetActivePage}
           onOpenAdminModal={() => setIsAdminModalOpen(true)}
         />
       )}
@@ -61,31 +165,31 @@ export function MainApp() {
       {/* Main Page Rendering */}
       <main style={{ flex: 1 }}>
         {activePage === 'beranda' && (
-          <Home 
-            setActivePage={setActivePage}
+          <Home
+            setActivePage={handleSetActivePage}
             setSelectedDivisionFilter={setSelectedDivisionFilter}
             onReadNews={handleReadNews}
           />
         )}
 
         {activePage === 'divisi' && (
-          <DivisiPage 
-            setActivePage={setActivePage}
+          <DivisiPage
+            setActivePage={handleSetActivePage}
             setSelectedDivisionFilter={setSelectedDivisionFilter}
           />
         )}
 
         {activePage === 'programKerja' && (
-          <ProgramKerjaPage 
+          <ProgramKerjaPage
             selectedDivisionFilter={selectedDivisionFilter}
             setSelectedDivisionFilter={setSelectedDivisionFilter}
           />
         )}
 
         {activePage === 'berita' && (
-          <BeritaPage 
+          <BeritaPage
             selectedNewsModal={selectedNewsModal}
-            setSelectedNewsModal={setSelectedNewsModal}
+            setSelectedNewsModal={handleSelectNewsModal}
           />
         )}
 
@@ -98,12 +202,12 @@ export function MainApp() {
         )}
 
         {activePage === 'admin' && (
-          <AdminDashboard 
+          <AdminDashboard
             adminUser={adminUser}
             onExitAdmin={() => {
               api.logout();
               setAdminUser(null);
-              setActivePage('beranda');
+              handleSetActivePage('beranda');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
           />
@@ -111,8 +215,8 @@ export function MainApp() {
       </main>
 
       {activePage !== 'admin' && (
-        <Footer 
-          setActivePage={setActivePage}
+        <Footer
+          setActivePage={handleSetActivePage}
           onOpenAdminModal={() => setIsAdminModalOpen(true)}
         />
       )}
@@ -124,7 +228,7 @@ export function MainApp() {
       {activePage !== 'admin' && <AIChatWidget />}
 
       {/* Admin Passcode Modal */}
-      <AdminModal 
+      <AdminModal
         isOpen={isAdminModalOpen}
         onClose={() => setIsAdminModalOpen(false)}
         onLoginSuccess={handleLoginSuccess}

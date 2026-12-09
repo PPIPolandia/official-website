@@ -1,12 +1,22 @@
 import React, { useState } from 'react';
 import { useAppData } from '../context/AppDataContext';
-import { Search, Calendar, User, Eye, X, Newspaper, ArrowRight, Share2, Camera, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Search, Calendar, User, Eye, X, Newspaper, ArrowRight, Share2, Camera, Link2, Check, MessageCircle } from 'lucide-react';
+import { getNewsShareUrl, copyNewsLink, shareNewsNativeOrCopy } from '../utils/shareNews';
 
 export const BeritaPage = ({ selectedNewsModal, setSelectedNewsModal }) => {
-  const { berita, kategoriBeritaList } = useAppData();
+  const { berita, kategoriBeritaList, showToast } = useAppData();
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('Semua');
   const [lightboxImage, setLightboxImage] = useState(null);
+  const [copiedId, setCopiedId] = useState(null);
+
+  const handleCopyLink = async (item) => {
+    const ok = await copyNewsLink(item, showToast);
+    if (ok) {
+      setCopiedId(item.id);
+      setTimeout(() => setCopiedId((prev) => (prev === item.id ? null : prev)), 2500);
+    }
+  };
 
   const categories = ['Semua', ...new Set([...(kategoriBeritaList || []), ...berita.map(b => b.kategori)])];
 
@@ -89,17 +99,29 @@ export const BeritaPage = ({ selectedNewsModal, setSelectedNewsModal }) => {
                     </p>
                   </div>
 
-                  <div style={{ borderTop: '1px solid #f1f5f9', paddingTop: '1.25rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: '0.8rem', color: '#64748b', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-                      <User size={13} /> {item.penulis}
+                  <div style={{ borderTop: '1px solid #f1f5f9', paddingTop: '1.25rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+                    <span style={{ fontSize: '0.8rem', color: '#64748b', display: 'flex', alignItems: 'center', gap: '0.3rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      <User size={13} style={{ flexShrink: 0 }} /> {item.penulis}
                     </span>
 
-                    <button 
-                      onClick={() => setSelectedNewsModal(item)}
-                      className="btn btn-primary btn-sm"
-                    >
-                      Baca Berita <ArrowRight size={14} />
-                    </button>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0 }}>
+                      <button
+                        type="button"
+                        onClick={() => shareNewsNativeOrCopy(item, showToast)}
+                        className="btn btn-secondary btn-sm"
+                        title="Bagikan link berita ini"
+                        style={{ padding: '0.45rem 0.65rem' }}
+                      >
+                        {copiedId === item.id ? <Check size={14} color="#059669" /> : <Share2 size={14} />}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedNewsModal(item)}
+                        className="btn btn-primary btn-sm"
+                      >
+                        Baca Berita <ArrowRight size={14} />
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -188,6 +210,104 @@ export const BeritaPage = ({ selectedNewsModal, setSelectedNewsModal }) => {
                     </div>
                   </div>
                 )}
+
+                {/* Share Berita Box */}
+                {(() => {
+                  const shareUrl = getNewsShareUrl(selectedNewsModal);
+                  const shareText = `${selectedNewsModal.judul} — PPI Polandia`;
+                  const whatsappHref = `https://wa.me/?text=${encodeURIComponent(`${shareText}\n${shareUrl}`)}`;
+                  const twitterHref = `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(shareUrl)}`;
+                  const linkedinHref = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(shareUrl)}`;
+
+                  return (
+                    <div style={{
+                      marginBottom: '1.75rem',
+                      padding: '1.15rem 1.25rem',
+                      background: '#f8fafc',
+                      borderRadius: '14px',
+                      border: '1px solid #e2e8f0'
+                    }}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 700, fontSize: '0.92rem', color: '#0f172a' }}>
+                          <Share2 size={16} color="var(--primary)" /> Bagikan Berita Ini
+                        </div>
+
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+                          <button
+                            type="button"
+                            onClick={() => handleCopyLink(selectedNewsModal)}
+                            className="btn btn-secondary btn-sm"
+                            style={{
+                              background: copiedId === selectedNewsModal.id ? '#ecfdf5' : '#ffffff',
+                              color: copiedId === selectedNewsModal.id ? '#059669' : '#0f172a',
+                              borderColor: copiedId === selectedNewsModal.id ? '#a7f3d0' : '#cbd5e1',
+                              fontSize: '0.8rem'
+                            }}
+                          >
+                            {copiedId === selectedNewsModal.id ? <Check size={14} /> : <Link2 size={14} />}
+                            {copiedId === selectedNewsModal.id ? 'Link Tersalin!' : 'Salin Link'}
+                          </button>
+
+                          <a
+                            href={whatsappHref}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="btn btn-sm"
+                            style={{
+                              background: '#25D366',
+                              color: '#ffffff',
+                              fontSize: '0.8rem',
+                              textDecoration: 'none'
+                            }}
+                          >
+                            <MessageCircle size={14} /> WhatsApp
+                          </a>
+
+                          <a
+                            href={linkedinHref}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="btn btn-sm"
+                            style={{
+                              background: '#0A66C2',
+                              color: '#ffffff',
+                              fontSize: '0.8rem',
+                              textDecoration: 'none'
+                            }}
+                          >
+                            LinkedIn
+                          </a>
+
+                          <a
+                            href={twitterHref}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="btn btn-sm"
+                            style={{
+                              background: '#0f172a',
+                              color: '#ffffff',
+                              fontSize: '0.8rem',
+                              textDecoration: 'none'
+                            }}
+                          >
+                            X / Twitter
+                          </a>
+
+                          {typeof navigator !== 'undefined' && navigator.share && (
+                            <button
+                              type="button"
+                              onClick={() => shareNewsNativeOrCopy(selectedNewsModal, showToast)}
+                              className="btn btn-primary btn-sm"
+                              style={{ fontSize: '0.8rem' }}
+                            >
+                              <Share2 size={14} /> Lainnya
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: '1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <span style={{ fontSize: '0.85rem', color: '#94a3b8' }}>Diterbitkan oleh PPI Polandia</span>
